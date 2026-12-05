@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>小球員的比賽日</title>
+<style>
+:root{color-scheme:dark;--bg:#102a27;--fg:#f5f7eb;--accent:#c4ee91;--card:#20423c;--btn:#dcf5ad;--btn-fg:#15342a;--ok:#9be38a;--no:#ffb4a2;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.5 system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif}
+main{max-width:560px;margin:auto;padding:16px}
+header{display:flex;justify-content:space-between;color:var(--accent);font-weight:700;font-size:16px}
+h1{font-size:clamp(28px,8vw,42px);margin:8px 0 4px;line-height:1.2}
+h2{font-size:20px;margin:10px 0;line-height:1.45;font-weight:600}
+#stage{margin:8px 0 12px}
+svg{width:100%;height:auto;display:block;border-radius:16px}
+.pitch{position:relative;height:270px;border-radius:18px;overflow:hidden;background:repeating-linear-gradient(0deg,#237454 0 28px,#277c59 28px 56px)}
+.net{position:absolute;left:8%;right:8%;top:10%;height:46%;border:5px solid #fff;border-bottom-width:2px;background:repeating-linear-gradient(90deg,transparent 0 14px,#ffffff44 15px 16px),repeating-linear-gradient(0deg,transparent 0 12px,#ffffff44 13px 14px)}
+.zone{position:absolute;top:0;height:100%;width:33.333%;background:transparent;border:2px dashed #ffffff55;border-radius:0;padding:0;color:#ffffffaa;font-size:20px;display:flex;align-items:flex-start;justify-content:center;padding-top:4px;touch-action:manipulation}
+.zone:active{background:#ffffff33}
+.zone:disabled{opacity:1;cursor:default}
+#keeper{position:absolute;top:48%;left:50%;font-size:42px;transform:translate(-50%,-50%);transition:left .4s ease-out,transform .4s ease-out;pointer-events:none;z-index:2}
+#ball{position:absolute;top:86%;left:50%;font-size:34px;transform:translate(-50%,-50%);transition:left .55s ease-out,top .55s ease-in,font-size .55s;pointer-events:none;z-index:3}
+button{font:inherit;font-weight:700;color:var(--btn-fg);background:var(--btn);border:0;border-radius:14px;padding:14px 16px;cursor:pointer;touch-action:manipulation}
+#choices{display:grid;gap:10px}
+#choices button,#next{width:100%;min-height:58px;font-size:20px}
+button:disabled{opacity:.55}
+#choices button.right{opacity:1;background:var(--ok)}
+#feedback{background:var(--card);border-radius:14px;padding:12px 16px;margin:12px 0}
+#feedback:empty{display:none}
+#next{background:#fff;margin-top:4px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cmp p{margin:4px 0 0;font-size:15px;text-align:center;font-weight:700}
+.replay{background:none;color:var(--accent);border:2px solid var(--accent);padding:8px 14px;font-size:16px;margin:8px 0 0}.big{font-size:84px;text-align:center;padding:12px 0}
+small{color:#c3d9cc;font-size:14px;display:block;margin-top:14px}
+</style>
+</head>
+<body>
+<main>
+<header><span>⚽ 小球員的比賽日</span><span id="score"></span></header>
+<h1 id="title"></h1>
+<div id="stage"></div>
+<h2 id="question"></h2>
+<div id="choices"></div>
+<p id="feedback" role="status" aria-live="polite"></p>
+<button id="next" hidden></button>
+<small>採用一般足球規則。兒童賽事的界外球方式依大會規定。</small>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const W=b=>'<svg viewBox="0 0 300 180" role="img" aria-label="球場示意圖">'+b+'</svg>';
+const T=(x,y,s,a,c)=>'<text x="'+x+'" y="'+y+'" text-anchor="'+(a||'middle')+'" fill="'+(c||'#fff')+'" font-size="13" font-weight="700" font-family="sans-serif">'+s+'</text>';
+const COL={r:'#ef4444',b:'#3b82f6',p:'#fff'};
+const dot=(x,y,c)=>'<circle cx="'+x+'" cy="'+y+'" r="9" fill="'+COL[c]+'" stroke="#fff" stroke-width="2"/>';
+const gl=s=>s.g==='b'?'對方球門':'我方球門';
+const legend=T(14,172,'● 我方','start','#ff8a8a')+T(70,172,'● 對方','start','#8ab8ff')+T(300-10,172,'黃圈＝碰到球','end','#ffd34d');
+const GV='<rect width="300" height="180" fill="#237454"/><rect width="300" height="90" fill="#1c5e44"/><rect x="60" y="20" width="180" height="70" fill="#ffffff22"/><rect x="54" y="14" width="6" height="80" fill="#fff"/><rect x="240" y="14" width="6" height="80" fill="#fff"/><line x1="0" y1="90" x2="300" y2="90" stroke="#fff" stroke-width="4"/>'+T(292,112,'球門線','end','#ffd34d');
+const CV='<rect width="300" height="180" fill="#237454"/><rect width="300" height="40" fill="#1c5e44"/><rect x="240" width="60" height="180" fill="#1c5e44"/><rect x="44" y="40" width="92" height="30" fill="none" stroke="#fff" stroke-width="2"/><rect x="60" y="18" width="60" height="22" fill="#ffffff33" stroke="#fff" stroke-width="2"/><line x1="0" y1="40" x2="240" y2="40" stroke="#fff" stroke-width="4"/><line x1="240" y1="40" x2="240" y2="180" stroke="#fff" stroke-width="4"/>'+T(22,30,'底線')+T(270,140,'邊線')+T(240,36,'🚩');
+const ball=(x,y,r)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#fff" stroke="#222" stroke-width="2"/>';
+function scene(s){
+  const r=s.v==='g'?12:8,P=s.P,t=[0,.5];
+  for(let k=1;k<P.length;k++)t.push(t[k]+Math.max(.5,Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1])/120));
+  const E=t[t.length-1],V=a=>[P[0][a],...P.map(p=>p[a])].join(';'),K=t.map(x=>(x/E).toFixed(3)).join(';');
+  let o=(s.v==='g'?GV+T(150,40,gl(s),'middle','#ffffffbb'):CV+T(90,88,gl(s),'middle','#ffffffbb'))+legend,top='';
+  s.T.forEach(([i,c,lb])=>{
+    const [x,y]=P[i],tm=t[i+1]+'s';
+    if(c!=='p')o+=dot(x,y,c);
+    if(lb)o+=T(x,y+24,lb,'middle','#fff');
+    top+='<circle cx="'+x+'" cy="'+y+'" r="9" fill="none" stroke="#ffd34d" stroke-width="3" opacity="0"><animate attributeName="r" values="9;24" dur=".5s" begin="'+tm+'" fill="freeze"/><animate attributeName="opacity" values="1;0" dur=".5s" begin="'+tm+'" fill="freeze"/></circle><text x="'+(x+14)+'" y="'+(y-10)+'" fill="#ffd34d" font-size="15" font-weight="800" font-family="sans-serif" opacity="0">碰!<set attributeName="opacity" to="1" begin="'+tm+'" fill="freeze"/></text>';
+  });
+  o+='<circle cx="'+P[0][0]+'" cy="'+P[0][1]+'" r="'+r+'" fill="#fff" stroke="#222" stroke-width="2"><animate attributeName="cx" values="'+V(0)+'" keyTimes="'+K+'" dur="'+E+'s" fill="freeze"/><animate attributeName="cy" values="'+V(1)+'" keyTimes="'+K+'" dur="'+E+'s" fill="freeze"/></circle>'+top;
+  return {svg:W(o),dur:E};
+}
+const lineImg=over=>W(GV+T(150,150,'球場')+ball(150,over?62:90,16));
+// 規則情境：v=c 角落視角 / g 球門線視角；g=上方球門屬於誰；P=球的路線；T=[路線編號,誰碰球(r我方 b對方 p門柱),標籤]
+const GK=['對方踢球門球','我方踢角球'],AK=['我方踢角球','對方踢球門球'];
+const S=[
+{v:'c',g:'b',P:[[160,130],[160,26]],T:[[0,'r']],q:'你射門，球從門柱旁邊直接飛出底線，沒有人碰到。怎麼判？',a:'對方踢球門球',d:['我方踢角球','對方擲界外球'],e:'最後碰球的是進攻方，球整顆出了對方的底線，所以由防守方踢球門球。'},
+{v:'c',g:'b',P:[[170,140],[110,62],[150,26]],T:[[0,'r'],[1,'b','守門員指尖']],q:'你射門，守門員指尖碰到球，球才從門柱旁邊出底線。怎麼判？',a:'我方踢角球',d:['對方踢球門球','我方踢球門球'],e:'守門員最後碰到球，等於防守方最後碰球，球出底線，所以進攻方踢角球。'},
+{v:'c',g:'b',P:[[90,140],[90,10]],T:[[0,'r']],q:'你射門，球越過橫樑，整顆飛出底線，沒有人碰到。怎麼判？',a:'對方踢球門球',d:['我方踢角球','我方踢球門球'],e:'球越過橫樑出底線，最後碰球的是進攻方，所以由防守方踢球門球。'},
+{v:'c',g:'b',P:[[200,130],[105,85],[170,26]],T:[[0,'r'],[1,'b','後衛']],q:'你射門，對方後衛用腳擋了一下，球整顆滾出底線。怎麼判？',a:'我方踢角球',d:['對方踢球門球','對方擲界外球'],e:'對方後衛最後碰到球，球從對方的底線出界，所以我方踢角球。'},
+{v:'c',g:'r',P:[[170,135],[110,62],[150,26]],T:[[0,'b'],[1,'r','我方守門員']],q:'對方射門，我方守門員碰到球，球從底線出界。怎麼判？',a:'對方踢角球',d:['我方踢球門球','我方踢角球'],e:'最後碰球的是我方守門員，球從我方底線出界，所以由對方踢角球。'},
+{v:'c',g:'r',P:[[160,130],[165,26]],T:[[0,'b']],q:'對方射門，球從我方球門旁邊直接飛出底線，沒有人碰到。怎麼判？',a:'我方踢球門球',d:['對方踢角球','對方踢球門球'],e:'最後碰球的是對方，球從我方底線出界，所以由我方踢球門球。'},
+{v:'c',g:'b',P:[[170,150],[170,100],[165,26]],T:[[0,'r'],[1,'r']],q:'你傳球給隊友，隊友碰到球後，球整顆滾出對方底線。怎麼判？',a:'對方踢球門球',d:['我方踢角球','我方擲界外球'],e:'最後碰球的是我方隊友，球從對方底線出界，所以由對方踢球門球。'},
+{v:'c',g:'b',P:[[200,140],[150,90],[190,60],[200,26]],T:[[0,'r'],[1,'b'],[2,'r']],q:'球被你踢出，碰到對方球員，又被你的隊友碰到，最後整顆出了底線。怎麼判？',a:'對方踢球門球',d:['我方踢角球','對方擲界外球'],e:'要看最後碰球的人：最後碰到球的是我方，所以由對方踢球門球。'},
+{v:'c',g:'b',P:[[170,130],[262,100]],T:[[0,'r']],q:'你把球踢過邊線，整顆球出了場外。怎麼判？',a:'對方擲界外球',d:['我方擲界外球','對方踢角球'],e:'你最後碰球，球出邊線，由對方在出界的地方擲界外球。'},
+{v:'c',g:'b',P:[[170,130],[262,100]],T:[[0,'b']],q:'對方最後碰到球，球整顆滾過邊線。怎麼判？',a:'我方擲界外球',d:['對方擲界外球','我方踢角球'],e:'對方最後碰球，球出邊線，由我方擲界外球。'},
+{v:'c',g:'b',P:[[150,140],[190,110],[262,105]],T:[[0,'r'],[1,'b']],q:'你踢出球，碰到對方球員後，球整顆滾出邊線。怎麼判？',a:'我方擲界外球',d:['對方擲界外球','對方踢球門球'],e:'最後碰球的是對方，球出邊線，所以由我方擲界外球。'},
+{v:'c',g:'b',P:[[170,150],[262,54]],T:[[0,'r']],q:'你踢的球從靠近角落的邊線整顆出界。這是邊線不是底線，怎麼判？',a:'對方擲界外球',d:['我方踢角球','對方踢球門球'],e:'球是從邊線出去的，不是底線，所以不是角球。你最後碰球，由對方擲界外球。'},
+{v:'c',g:'b',P:[[150,130],[240,100]],T:[[0,'r']],q:'你踢出的球停在邊線上，只有一半越過邊線。怎麼判？',a:'繼續比賽',d:['對方擲界外球','我方擲界外球'],e:'球只有一部分越過邊線，另一部分還壓在線上，球仍在場內，繼續比賽。'},
+{v:'c',g:'b',P:[[170,130],[165,40]],T:[[0,'r']],q:'你射門，球沒進門，只有一半越過底線，另一半壓在線上。怎麼判？',a:'繼續比賽',d:['對方踢球門球','我方踢角球'],e:'球還有一部分壓在底線上，沒有整顆出界，也沒進門，繼續比賽。'},
+{v:'c',g:'b',P:[[236,44],[120,85],[95,28]],T:[[0,'r','角球']],q:'你踢角球，球直接飛進球門，中間沒有人碰到。怎麼判？',a:'進球得分',d:['對方踢球門球','我方踢角球'],e:'角球可以直接踢進對方球門，沒有人碰到也算進球得分。'},
+{v:'g',g:'b',P:[[150,160],[150,62]],T:[[0,'r']],q:'你合法射門，整顆球越過兩根門柱之間的球門線。怎麼判？',a:'進球得分',d:['繼續比賽','對方踢球門球'],e:'整顆球越過兩根門柱之間的球門線，進球得分。',cmp:1},
+{v:'g',g:'b',P:[[150,160],[150,90]],T:[[0,'r']],q:'你射出的球有一半越過門線，另一半還壓在線上。進了嗎？',a:'繼續比賽',d:['進球得分','對方踢球門球'],e:'球還有一部分壓在線上，還不算進球，繼續比賽。',cmp:1},
+{v:'g',g:'b',P:[[200,160],[62,93],[120,62]],T:[[0,'r'],[1,'p']],q:'你的射門打到門柱後彈進球門，整顆球越過門線。怎麼判？',a:'進球得分',d:['繼續比賽','我方踢角球'],e:'球打到門柱後，只要整顆越過門線，就算進球。'},
+{v:'g',g:'b',P:[[170,160],[150,104],[130,60]],T:[[0,'r'],[1,'b','守門員']],q:'你射門，守門員碰到球，但整顆球還是越過了門線。怎麼判？',a:'進球得分',d:['繼續比賽','我方踢角球'],e:'守門員碰到球也一樣，只要整顆球越過球門線，還是進球。'},
+{v:'g',g:'b',P:[[170,140],[150,60]],T:[[0,'b','後衛']],q:'對方後衛想解圍，卻把球踢進他們自己的球門。怎麼判？',a:'我方得分',d:['對方得分','繼續比賽'],e:'把球踢進自己球門的是對方，所以算我方進球得分。'},
+{v:'g',g:'r',P:[[150,140],[150,60]],T:[[0,'r','後衛']],q:'我方後衛不小心把球踢進我方自己的球門。怎麼判？',a:'對方得分',d:['我方得分','我方踢角球'],e:'球進了我方自己的球門，所以算對方得分。'}
+];
+const ASK='仔細看守門員站在哪裡，再點球門的一側射門！';
+const SIDE=['左邊','中間','右邊'],ZC=[17,50,83];
+const sh=a=>{a=[...a];for(let n=a.length-1;n>0;n--){const m=Math.random()*(n+1)|0;[a[n],a[m]]=[a[m],a[n]]}return a};
+let seen=[];try{seen=JSON.parse(localStorage.getItem('fb-seen')||'[]')}catch(e){}
+let G=[],i=0,pts=0,locked=false,timer=0;
+function newGame(){
+  const all=S.map((_,n)=>n);let pick=sh(all.filter(n=>!seen.includes(n))).slice(0,5);
+  if(pick.length<5){seen=[];pick=pick.concat(sh(all.filter(n=>!pick.includes(n))).slice(0,5-pick.length))}
+  seen=seen.concat(pick);try{localStorage.setItem('fb-seen',JSON.stringify(seen))}catch(e){}
+  let p=0;G=[0,1,1,0,1,1,0,1].map(x=>x?{s:S[pick[p++]]}:{kx:12+Math.round(Math.random()*76)});
+  i=0;pts=0;draw();
+}
+const next=$('next'),stage=$('stage'),choices=$('choices'),fb=$('feedback');
+const hud=()=>{$('score').textContent='第 '+(i+1)+' / 8 球　⭐ '+pts};
+function play(s){stage.innerHTML=scene(s).svg+'<button class="replay" id="rp">▶ 再看一次</button>';$('rp').onclick=()=>play(s)}
+function draw(){
+  locked=false;clearTimeout(timer);const r=G[i];hud();
+  fb.textContent='';next.hidden=true;choices.replaceChildren();
+  if(!r.s){
+    $('title').textContent='射門練習';$('question').textContent=ASK;
+    stage.innerHTML='<div class="pitch" role="group" aria-label="射門場景"><div class="net"><span id="keeper">🧤</span><button class="zone" style="left:0" data-j="0">左</button><button class="zone" style="left:33.333%" data-j="1">中</button><button class="zone" style="left:66.666%" data-j="2">右</button></div><span id="ball">⚽</span></div>';
+    $('keeper').style.left=r.kx+'%';
+    stage.querySelectorAll('.zone').forEach(b=>b.onclick=()=>shoot(+b.dataset.j));
+  }else{
+    const s=r.s;$('title').textContent='裁判時間';$('question').textContent=s.q;
+    play(s);
+    sh([s.a,...s.d]).forEach(t=>{const b=document.createElement('button');b.textContent=t;b.disabled=true;b.onclick=()=>answer(t,b);choices.append(b)});
+    timer=setTimeout(()=>{if(!locked)[...choices.children].forEach(b=>b.disabled=false)},(scene(s).dur+.4)*1000);
+  }
+  scrollTo({top:0,behavior:'smooth'});
+}
+function finishStep(){next.textContent=i===7?'看比賽結果':'下一球 →';next.hidden=false;hud();next.scrollIntoView({behavior:'smooth',block:'nearest'})}
+function shoot(j){
+  if(locked)return;locked=true;
+  const r=G[i],kx=r.kx,lo=j*33.333,hi=lo+33.333,saved=(kx<lo?lo-kx:kx>hi?kx-hi:0)<8,ball=$('ball'),kp=$('keeper');
+  stage.querySelectorAll('.zone').forEach(b=>b.disabled=true);
+  ball.style.left=[22,50,78][j]+'%';ball.style.top=saved?'38%':'30%';ball.style.fontSize='24px';
+  const dir=ZC[j]>kx?1:-1;
+  kp.style.left=(saved?ZC[j]:Math.max(8,Math.min(92,kx+dir*10)))+'%';
+  kp.style.transform='translate(-50%,-50%) rotate('+(dir*35)+'deg)';
+  pts+=saved?0:1;
+  const msg=saved?'守門員離'+SIDE[j]+'很近，一撲就把球擋下來了。':'守門員離'+SIDE[j]+'太遠，來不及撲救，進球！';
+  setTimeout(()=>{fb.textContent=(saved?'✗ 被擋下！ ':'✓ 進球！ ')+msg;finishStep()},650);
+}
+function answer(t,btn){
+  if(locked)return;locked=true;const s=G[i].s,ok=t===s.a;pts+=ok?1:0;
+  [...choices.children].forEach(b=>{b.disabled=true;if(b.textContent===s.a)b.classList.add('right')});
+  if(s.cmp)stage.innerHTML='<div class="cmp"><div>'+lineImg(0)+'<p>壓在線上 → 繼續比賽</p></div><div>'+lineImg(1)+'<p>整顆過線 → 進球</p></div></div>';
+  fb.textContent=(ok?'✓ 判斷正確！ ':'再看一次：正確答案是「'+s.a+'」。 ')+s.e;finishStep();
+}
+next.onclick=()=>{
+  if(next.dataset.end){delete next.dataset.end;newGame();return}
+  i++;if(i<8){draw();return}
+  stage.innerHTML='<div class="big">'+(pts===8?'🏆':pts>=6?'🥇':pts>=4?'🥈':'🥉')+'</div>';
+  choices.replaceChildren();$('title').textContent='終場哨響！';
+  $('question').textContent='你答對了 '+pts+' / 8 題';
+  fb.textContent='你已經遇過 '+seen.length+' / '+S.length+' 種裁判情境。場邊挑戰：你射出的球從門柱旁飛出底線。守門員有碰到球和沒碰到球，判決各是什麼？說給隊友聽！';
+  $('score').textContent='⭐ '+pts;next.textContent='再踢一場 ↻';next.dataset.end='1';
+  scrollTo({top:0,behavior:'smooth'});
+};
+newGame();
+</script>
+</body>
+</html>
