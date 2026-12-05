@@ -19,7 +19,7 @@ svg{width:100%;height:auto;display:block;border-radius:16px}
 .zone{position:absolute;top:0;height:100%;width:33.333%;background:transparent;border:2px dashed #ffffff55;border-radius:0;padding:0;color:#ffffffaa;font-size:20px;display:flex;align-items:flex-start;justify-content:center;padding-top:4px;touch-action:manipulation}
 .zone:active{background:#ffffff33}
 .zone:disabled{opacity:1;cursor:default}
-#keeper{position:absolute;top:48%;left:50%;font-size:42px;transform:translate(-50%,-50%);transition:left .4s ease-out,transform .4s ease-out;pointer-events:none;z-index:2}
+#keeper{position:absolute;top:60%;left:50%;font-size:44px;transform:translate(-50%,-50%);transition:left .4s ease-out,transform .4s ease-out;pointer-events:none;z-index:2}
 #ball{position:absolute;top:86%;left:50%;font-size:34px;transform:translate(-50%,-50%);transition:left .55s ease-out,top .55s ease-in,font-size .55s;pointer-events:none;z-index:3}
 button{font:inherit;font-weight:700;color:var(--btn-fg);background:var(--btn);border:0;border-radius:14px;padding:14px 16px;cursor:pointer;touch-action:manipulation}
 #choices{display:grid;gap:10px}
@@ -106,7 +106,7 @@ function newGame(){
   const all=S.map((_,n)=>n);let pick=sh(all.filter(n=>!seen.includes(n))).slice(0,5);
   if(pick.length<5){seen=[];pick=pick.concat(sh(all.filter(n=>!pick.includes(n))).slice(0,5-pick.length))}
   seen=seen.concat(pick);try{localStorage.setItem('fb-seen',JSON.stringify(seen))}catch(e){}
-  let p=0;G=[0,1,1,0,1,1,0,1].map(x=>x?{s:S[pick[p++]]}:{kx:12+Math.round(Math.random()*76)});
+  let p=0;G=[0,1,1,0,1,1,0,1].map(x=>x?{s:S[pick[p++]]}:(()=>{const z=Math.random()*3|0;return{z,kx:ZC[z]+Math.round(Math.random()*12-6)}})());
   i=0;pts=0;draw();
 }
 const next=$('next'),stage=$('stage'),choices=$('choices'),fb=$('feedback');
@@ -117,7 +117,7 @@ function draw(){
   fb.textContent='';next.hidden=true;choices.replaceChildren();
   if(!r.s){
     $('title').textContent='射門練習';$('question').textContent=ASK;
-    stage.innerHTML='<div class="pitch" role="group" aria-label="射門場景"><div class="net"><span id="keeper">🧤</span><button class="zone" style="left:0" data-j="0">左</button><button class="zone" style="left:33.333%" data-j="1">中</button><button class="zone" style="left:66.666%" data-j="2">右</button></div><span id="ball">⚽</span></div>';
+    stage.innerHTML='<div class="pitch" role="group" aria-label="射門場景"><div class="net"><span id="keeper">🧍</span><button class="zone" style="left:0" data-j="0">左</button><button class="zone" style="left:33.333%" data-j="1">中</button><button class="zone" style="left:66.666%" data-j="2">右</button></div><span id="ball">⚽</span></div>';
     $('keeper').style.left=r.kx+'%';
     stage.querySelectorAll('.zone').forEach(b=>b.onclick=()=>shoot(+b.dataset.j));
   }else{
@@ -131,14 +131,14 @@ function draw(){
 function finishStep(){next.textContent=i===7?'看比賽結果':'下一球 →';next.hidden=false;hud();next.scrollIntoView({behavior:'smooth',block:'nearest'})}
 function shoot(j){
   if(locked)return;locked=true;
-  const r=G[i],kx=r.kx,lo=j*33.333,hi=lo+33.333,saved=(kx<lo?lo-kx:kx>hi?kx-hi:0)<8,ball=$('ball'),kp=$('keeper');
+  const r=G[i],kx=r.kx,saved=j===r.z,ball=$('ball'),kp=$('keeper');
   stage.querySelectorAll('.zone').forEach(b=>b.disabled=true);
-  ball.style.left=[22,50,78][j]+'%';ball.style.top=saved?'38%':'30%';ball.style.fontSize='24px';
+  ball.style.left=[22,50,78][j]+'%';ball.style.top=saved?'50%':'30%';ball.style.fontSize='24px';
   const dir=ZC[j]>kx?1:-1;
-  kp.style.left=(saved?ZC[j]:Math.max(8,Math.min(92,kx+dir*10)))+'%';
-  kp.style.transform='translate(-50%,-50%) rotate('+(dir*35)+'deg)';
+  kp.style.left=(saved?ZC[j]:Math.max(8,Math.min(92,kx+dir*12)))+'%';
+  kp.style.transform='translate(-50%,-50%) rotate('+(dir*70)+'deg)';
   pts+=saved?0:1;
-  const msg=saved?'守門員離'+SIDE[j]+'很近，一撲就把球擋下來了。':'守門員離'+SIDE[j]+'太遠，來不及撲救，進球！';
+  const msg=saved?'守門員就站在'+SIDE[j]+'，一撲就把球擋下來了。':'守門員站在'+SIDE[r.z]+'，'+SIDE[j]+'沒人守，進球！';
   setTimeout(()=>{fb.textContent=(saved?'✗ 被擋下！ ':'✓ 進球！ ')+msg;finishStep()},650);
 }
 function answer(t,btn){
